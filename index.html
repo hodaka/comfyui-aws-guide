@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ComfyUI 構築マニュアル — AWS / Google Drive</title>
+<style>
+  :root{
+    --bg:#0b0f0c;
+    --panel:#121a15;
+    --panel2:#0e1611;
+    --line:#1f2d24;
+    --line2:#2a3d31;
+    --ink:#dfe9e2;
+    --ink-dim:#7f9488;
+    --green:#3ddc84;
+    --amber:#e0a13a;
+    --red:#d8674f;
+    --mono:'SFMono-Regular',ui-monospace,'DejaVu Sans Mono',Menlo,Consolas,monospace;
+    --sans:'Hiragino Kaku Gothic ProN','Yu Gothic UI',-apple-system,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:var(--sans);line-height:1.6;padding:0 0 80px;
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:0 20px}
+
+  header{border-bottom:1px solid var(--line);padding:26px 0 22px;margin-bottom:6px}
+  .kicker{
+    font-family:var(--mono);font-size:11px;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--green);margin:0 0 8px;
+  }
+  h1{font-size:25px;font-weight:650;margin:0;letter-spacing:-.01em}
+  h1 .sub{color:var(--ink-dim);font-weight:400}
+  .meta{
+    font-family:var(--mono);font-size:11.5px;color:var(--ink-dim);
+    margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 16px;
+  }
+  .meta b{color:var(--ink);font-weight:500}
+
+  .cockpit{
+    position:sticky;top:0;z-index:30;
+    background:linear-gradient(180deg,var(--panel) 0%,var(--panel2) 100%);
+    border:1px solid var(--line2);border-radius:12px;
+    padding:14px 18px 12px;margin:18px 0 14px;
+    box-shadow:0 8px 30px rgba(0,0,0,.45);
+  }
+  .cockpit-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .cockpit-row + .cockpit-row{margin-top:9px}
+  .field{display:flex;align-items:center;gap:10px;flex:1;min-width:230px}
+  .cockpit label{
+    font-family:var(--mono);font-size:11px;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--green);white-space:nowrap;
+    width:80px;flex:none;
+  }
+  .cockpit label.dim{color:var(--ink-dim)}
+  .cockpit input{
+    flex:1;min-width:0;background:#06100a;
+    border:1px solid var(--line2);border-radius:8px;
+    color:var(--ink);font-family:var(--mono);font-size:15px;
+    padding:9px 12px;letter-spacing:.02em;outline:none;
+  }
+  .cockpit input.small{font-size:13px;padding:7px 11px}
+  .cockpit input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(61,220,132,.13)}
+  .cockpit input::placeholder{color:#46584d}
+  .status{font-family:var(--mono);font-size:11.5px;white-space:nowrap;color:var(--amber);flex:none}
+  .status.ok{color:var(--green)}
+  .cockpit-foot{
+    display:flex;justify-content:space-between;align-items:center;gap:10px;
+    margin-top:10px;padding-top:9px;border-top:1px solid var(--line);
+    font-family:var(--mono);font-size:10.5px;color:var(--ink-dim);flex-wrap:wrap;
+  }
+  .cockpit-foot .keypath{color:var(--ink)}
+  .linkbtn{
+    font-family:var(--mono);font-size:10.5px;color:var(--ink-dim);
+    background:none;border:none;padding:0;cursor:pointer;
+    text-decoration:underline;text-underline-offset:2px;
+  }
+  .linkbtn:hover{color:var(--green)}
+
+  /* 実行モード切替 */
+  .controls{
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    margin:0 0 22px;font-family:var(--mono);font-size:11.5px;color:var(--ink-dim);
+  }
+  .controls .lab{letter-spacing:.1em;text-transform:uppercase;color:var(--green)}
+  .seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+  .seg button{
+    font-family:var(--mono);font-size:12px;background:transparent;color:var(--ink-dim);
+    border:none;padding:6px 15px;cursor:pointer;transition:.13s;
+  }
+  .seg button + button{border-left:1px solid var(--line2)}
+  .seg button.active{background:var(--green);color:#04130a;font-weight:600}
+  .controls .hint{color:var(--ink-dim);opacity:.85}
+
+  section{margin:0 0 10px}
+  .sec-head{display:flex;align-items:baseline;gap:11px;padding:18px 0 9px;cursor:pointer;user-select:none}
+  .sec-num{
+    font-family:var(--mono);font-size:12px;
+    border:1px solid var(--line2);border-radius:6px;
+    padding:2px 7px;flex:none;color:var(--green);
+  }
+  .sec-title{font-size:16px;font-weight:600;margin:0;flex:1}
+  .sec-note{font-family:var(--mono);font-size:11px;color:var(--ink-dim)}
+  .chev{color:var(--ink-dim);font-family:var(--mono);transition:transform .18s}
+  section.collapsed .chev{transform:rotate(-90deg)}
+  section.collapsed .sec-body{display:none}
+  .sec-body{padding:2px 0 8px;border-bottom:1px solid var(--line)}
+  .sec-tools{display:flex;justify-content:flex-end;margin:2px 0 -2px}
+
+  .cmd{background:var(--panel2);border:1px solid var(--line);border-radius:9px;margin:9px 0;overflow:hidden}
+  .cmd-bar{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:6px 8px 6px 12px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.012);gap:10px;
+  }
+  .cmd-label{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;color:var(--ink-dim)}
+  .copy{
+    font-family:var(--mono);font-size:11px;color:var(--ink);
+    background:#16241b;border:1px solid var(--line2);border-radius:6px;
+    padding:4px 11px;cursor:pointer;transition:.13s;white-space:nowrap;
+  }
+  .copy:hover{border-color:var(--green);color:var(--green)}
+  .copy:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+  .copy.done{background:var(--green);color:#04130a;border-color:var(--green)}
+  .copy.all{font-size:10.5px;color:var(--ink-dim);background:transparent}
+  pre{
+    margin:0;padding:11px 13px;overflow-x:auto;
+    font-family:var(--mono);font-size:13px;color:var(--ink);white-space:pre;
+  }
+  pre .var{color:var(--green);font-weight:600}
+  pre .var.empty{color:var(--red)}
+
+  /* 一括ブロック / gate */
+  .cmd.batchcmd{display:none}
+  .mode-batch section[data-batch] .cmd:not(.batchcmd){display:none}
+  .mode-batch section[data-batch] .batchcmd{display:block}
+  .cmd.gate{border-color:var(--amber)}
+  .cmd.gate .cmd-bar{background:rgba(224,161,58,.09)}
+  .cmd.gate .cmd-label{color:var(--amber)}
+
+  .note{
+    font-size:13px;color:var(--ink-dim);margin:7px 2px 4px;
+    padding-left:12px;border-left:2px solid var(--line2);
+  }
+  .note b{color:var(--ink);font-weight:500}
+  .note.amber{border-color:var(--amber)}
+  .note.amber b{color:var(--amber)}
+
+  table{width:100%;border-collapse:collapse;margin:10px 0 6px;font-size:13px}
+  td{border:1px solid var(--line);padding:7px 11px;vertical-align:top}
+  td:first-child{color:var(--ink-dim);white-space:nowrap;width:38%;font-family:var(--mono);font-size:12px}
+  td b{color:var(--green);font-weight:500}
+
+  .gui{
+    font-size:13px;background:var(--panel2);border:1px dashed var(--line2);
+    border-radius:8px;padding:10px 13px;margin:9px 0;color:var(--ink);
+  }
+  .gui code{font-family:var(--mono);font-size:12px;color:var(--green);background:#06100a;padding:1px 5px;border-radius:4px}
+  .subhead{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--green);margin:16px 2px 4px;text-transform:uppercase}
+
+  /* 棚卸し(機能C) */
+  .panel{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:12px 13px;margin:9px 0}
+  .panel textarea{
+    width:100%;min-height:90px;resize:vertical;background:#06100a;
+    border:1px solid var(--line2);border-radius:8px;color:var(--ink);
+    font-family:var(--mono);font-size:12px;padding:9px 11px;outline:none;
+  }
+  .panel textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(61,220,132,.10)}
+  .panel textarea.drag{border-color:var(--green);background:#08170e}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+  .tool-btn{
+    font-family:var(--mono);font-size:11.5px;color:var(--ink);
+    background:#16241b;border:1px solid var(--line2);border-radius:7px;
+    padding:6px 13px;cursor:pointer;transition:.13s;
+  }
+  .tool-btn:hover{border-color:var(--green);color:var(--green)}
+  .tool-btn.primary{background:#16241b;color:var(--green);border-color:var(--line2)}
+  .inv-out{margin-top:11px;font-size:12.5px}
+  .inv-out:empty{display:none}
+  .inv-group{margin:0 0 12px}
+  .inv-group h4{font-family:var(--mono);font-size:11px;letter-spacing:.05em;color:var(--ink-dim);margin:0 0 6px;text-transform:uppercase}
+  .inv-item{
+    display:flex;align-items:baseline;gap:9px;font-family:var(--mono);font-size:12px;
+    padding:3px 0;border-bottom:1px dotted var(--line);
+  }
+  .inv-item .fn{color:var(--ink)}
+  .inv-item .kind{color:var(--green);font-size:11px;flex:none}
+  .inv-item .kind.warn{color:var(--amber)}
+  .inv-empty{color:var(--ink-dim);font-family:var(--mono);font-size:12px}
+
+  /* ダウンローダ表(機能B) */
+  .dl-table{width:100%;border-collapse:collapse;margin:6px 0;font-size:12px;table-layout:fixed}
+  .dl-table th{
+    font-family:var(--mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;
+    color:var(--ink-dim);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line2);font-weight:500;
+  }
+  .dl-table td{border:none;border-bottom:1px solid var(--line);padding:5px 5px;width:auto}
+  .dl-table td:first-child{width:auto;font-family:var(--sans)}
+  .dl-table input,.dl-table select{
+    width:100%;background:#06100a;border:1px solid var(--line2);border-radius:6px;
+    color:var(--ink);font-family:var(--mono);font-size:12px;padding:5px 7px;outline:none;
+  }
+  .dl-table input:focus,.dl-table select:focus{border-color:var(--green)}
+  .dl-table .col-name{width:26%}
+  .dl-table .col-type{width:18%}
+  .dl-table .col-act{width:34px;text-align:center}
+  .rm-row{
+    font-family:var(--mono);font-size:14px;line-height:1;color:var(--ink-dim);
+    background:none;border:none;cursor:pointer;padding:2px 5px;
+  }
+  .rm-row:hover{color:var(--red)}
+
+  footer{
+    margin-top:30px;padding-top:16px;border-top:1px solid var(--line);
+    font-family:var(--mono);font-size:11px;color:var(--ink-dim);
+  }
+  @media (max-width:560px){
+    h1{font-size:21px}
+    .cockpit{position:static}
+    .cockpit label{width:auto}
+    pre{font-size:12px}
+    .dl-table,.dl-table tbody,.dl-table tr,.dl-table td{display:block;width:100%}
+    .dl-table thead{display:none}
+    .dl-table td{border:none;padding:3px 0}
+    .dl-table .col-type,.dl-table .col-name{width:100%}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <p class="kicker">単一セッション運用 · 操作盤</p>
+    <h1>ComfyUI 構築マニュアル <span class="sub">— AWS / Google Drive</span></h1>
+    <div class="meta">
+      <span>東京 <b>ap-northeast-1</b></span>
+      <span>AMI <b>ami-00381c7d525432df8</b></span>
+      <span><b>g6.xlarge</b> / L4</span>
+      <span>spot枠 <b>承認済</b></span>
+    </div>
+  </header>
+
+  <div class="cockpit">
+    <div class="cockpit-row">
+      <div class="field">
+        <label for="ip">Public IP</label>
+        <input id="ip" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="例: 43.206.157.4">
+      </div>
+      <span class="status" id="status">IP未入力</span>
+    </div>
+    <div class="cockpit-row">
+      <div class="field">
+        <label for="keydir" class="dim">鍵の場所</label>
+        <input id="keydir" class="small" autocomplete="off" spellcheck="false" placeholder="C:\" value="C:\">
+      </div>
+      <div class="field">
+        <label for="keyname" class="dim">鍵の名前</label>
+        <input id="keyname" class="small" autocomplete="off" spellcheck="false" placeholder="my-key.pem" value="my-key.pem">
+      </div>
+    </div>
+    <div class="cockpit-foot">
+      <span>鍵 <span class="keypath" id="keypath">C:\my-key.pem</span> ・ この2つはブラウザに保存。次回はIPだけ入れる</span>
+      <button class="linkbtn" id="reset">鍵の設定を初期化</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <span class="lab">実行モード</span>
+    <span class="seg" id="modeseg">
+      <button data-mode="single" class="active">個別</button>
+      <button data-mode="batch">一括</button>
+    </span>
+    <span class="hint">個別＝1コマンドずつ（切り分け）／一括＝<code>set -e</code>で塊。gate（目視確認）で必ず区切る</span>
+  </div>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">0</span><p class="sec-title">起動前の確認</p><span class="sec-note">GUI</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <table>
+        <tr><td>リージョン</td><td>東京 ap-northeast-1（毎回バージニアに戻るので最初に確認）</td></tr>
+        <tr><td>スポット枠</td><td><b>承認済</b>を前提。スポットで建てて半額。未承認なら先に上限緩和を申請</td></tr>
+        <tr><td>キーペア</td><td>上のコックピットに入れた鍵を使う</td></tr>
+        <tr><td>撤収</td><td>停止ではなく <b>終了(terminate)</b>。EBS代込みで固定費ゼロ</td></tr>
+      </table>
+      <div class="note amber"><b>最初の一手</b>：このコンソール（＝ランブック）を開いてから着手する。記憶で進めない。</div>
+    </div>
+  </section>
+
+  <section class="collapsed" data-nobatch>
+    <div class="sec-head"><span class="sec-num">1</span><p class="sec-title">鍵の権限（環境が変わった時だけ）</p><span class="sec-note">PowerShell</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="note">新しいWindowsや C:\ 直下に鍵を置くと <b>UNPROTECTED PRIVATE KEY</b> でSSH拒否。先に絞る。一度やれば再発しない。PowerShellなので一括対象外。</div>
+      <div class="sec-tools"><button class="copy all">この章のコマンドを全部コピー</button></div>
+      <div class="cmd" data-dep="ps" data-tpl="icacls {KEY} /inheritance:r">
+        <div class="cmd-bar"><span class="cmd-label">継承を切る</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-dep="ps" data-tpl='icacls {KEY} /grant:r "$($env:USERNAME):(R)"'>
+        <div class="cmd-bar"><span class="cmd-label">自分だけ読み取り</span><button class="copy">コピー</button></div><pre></pre></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">2</span><p class="sec-title">EC2 起動（Launch Template）</p><span class="sec-note">GUI</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="note">GUIで全部やっていたのは挙動が読めなかったため。理解が進んだので設定を <b>Launch Template</b> に固定化する。ただし起動操作はGUIに残す（課金の可視性を失わないため）。</div>
+
+      <p class="subhead">A. テンプレート作成（初回のみ）</p>
+      <div class="gui">
+        EC2 → <code>テンプレートの作成</code> で以下を固定化。作ってしまえば以降は選ぶだけ。
+      </div>
+      <table>
+        <tr><td>AMI</td><td>Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04) / <b>ami-00381c7d525432df8</b></td></tr>
+        <tr><td>インスタンスタイプ</td><td><b>g6.xlarge</b></td></tr>
+        <tr><td>ストレージ</td><td>75GiB gp3（ルート）</td></tr>
+        <tr><td>購入オプション</td><td>スポット / 最高料金なし / 1回限り / <b>中断動作＝終了</b></td></tr>
+        <tr><td>リージョン</td><td>東京 ap-northeast-1</td></tr>
+      </table>
+      <div class="note amber"><b>テンプレートに入れないもの</b>：<b>セキュリティグループ</b>と<b>キーペア</b>。SGを固定すると回線が変わった日に繋がらなくなる。起動のたびにSGは「新規作成」で今のIPを自動で入れさせる。</div>
+
+      <p class="subhead">B. テンプレートから起動（毎回）</p>
+      <div class="gui">
+        Launch Templates → 対象を選択 → <code>アクション → テンプレートからインスタンスを起動</code><br>
+        → <b>セキュリティグループは「新規作成」</b>（SSH 22 に現在のIPが自動で入る）<br>
+        → <b>キーペア</b>をコックピットの鍵と同じものに<br>
+        → 起動 → パブリックIPを上のコックピットに入力
+      </div>
+      <div class="note amber">起動概要が <b>「2ボリューム・325GiB」</b> と出ても正常。g6付属のNVMe(229GB)とrootの合算表示。消さない・課金増えない。これがモデル置き場（章6）。</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">3</span><p class="sec-title">SSH接続 + GPU確認</p><span class="sec-note">ターミナル</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="sec-tools"><button class="copy all">この章のコマンドを全部コピー</button></div>
+      <div class="cmd" data-dep="seq" data-tpl='& "C:\Windows\System32\OpenSSH\ssh.exe" -i {KEY} ubuntu@{IP}'>
+        <div class="cmd-bar"><span class="cmd-label">SSH接続（初回は yes）</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-dep="seq" data-tpl="nvidia-smi">
+        <div class="cmd-bar"><span class="cmd-label">GPU確認 → NVIDIA L4 / 23034MiB</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="note">接続してから中で叩くコマンド。ここは一括にしない（接続と確認は別操作）。<b>nvidia-smi がこけたらインスタンス選定かAMIが誤り</b> — 手順内で粘らず建て直す。</div>
+    </div>
+  </section>
+
+  <section data-batch>
+    <div class="sec-head"><span class="sec-num">4</span><p class="sec-title">PyTorch（ComfyUIより先）</p><span class="sec-note">ターミナル</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="sec-tools"><button class="copy all">この章のコマンドを全部コピー</button></div>
+      <div class="cmd" data-dep="seq" data-tpl="pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128 --break-system-packages">
+        <div class="cmd-bar"><span class="cmd-label">CUDA版を先入れ（CPU版混入を防ぐ）</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-dep="gate" data-tpl="python3 -c &quot;import torch; print(torch.__version__, torch.cuda.is_available())&quot;">
+        <div class="cmd-bar"><span class="cmd-label">認識チェック → 2.11.0+cu128 True</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="note amber"><b>ここが唯一の gate。True を目視するまで先へ進まない。</b> CPU版が混入しても pip 自体は成功するため、人間が見るしかない。<b>python は無い。必ず python3</b>。</div>
+    </div>
+  </section>
+
+  <section data-batch>
+    <div class="sec-head"><span class="sec-num">5</span><p class="sec-title">ComfyUI 本体</p><span class="sec-note">ターミナル</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="sec-tools"><button class="copy all">この章のコマンドを全部コピー</button></div>
+      <div class="cmd" data-dep="seq" data-tpl="cd ~ && git clone https://github.com/comfyanonymous/ComfyUI.git">
+        <div class="cmd-bar"><span class="cmd-label">クローン</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-dep="seq" data-tpl="cd ~/ComfyUI && pip install -r requirements.txt --break-system-packages">
+        <div class="cmd-bar"><span class="cmd-label">依存インストール</span><button class="copy">コピー</button></div><pre></pre></div>
+    </div>
+  </section>
+
+  <section data-batch>
+    <div class="sec-head"><span class="sec-num">6</span><p class="sec-title">モデル置き場をNVMeへ ★重要</p><span class="sec-note">ターミナル</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="note">ルートEBSは逼迫する。229GBの高速NVMe(/opt/dlami/nvme)にモデルを置きリンクで参照。揮発するがマスターはDrive。<b>順序に意味がある</b>：置き場を作る前にリンクは張れず、既存を消す前に張ると失敗する。</div>
+      <div class="sec-tools"><button class="copy all">この章のコマンドを全部コピー</button></div>
+      <div class="cmd" data-dep="seq" data-tpl="mkdir -p /opt/dlami/nvme/models/checkpoints /opt/dlami/nvme/models/loras /opt/dlami/nvme/models/vae">
+        <div class="cmd-bar"><span class="cmd-label">置き場作成</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-dep="seq" data-tpl="rm -rf ~/ComfyUI/models/checkpoints ~/ComfyUI/models/loras ~/ComfyUI/models/vae">
+        <div class="cmd-bar"><span class="cmd-label">既存を退ける</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-dep="seq" data-tpl="ln -s /opt/dlami/nvme/models/checkpoints ~/ComfyUI/models/checkpoints">
+        <div class="cmd-bar"><span class="cmd-label">checkpoints をリンク</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-dep="seq" data-tpl="ln -s /opt/dlami/nvme/models/loras ~/ComfyUI/models/loras">
+        <div class="cmd-bar"><span class="cmd-label">loras をリンク</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-dep="seq" data-tpl="ln -s /opt/dlami/nvme/models/vae ~/ComfyUI/models/vae">
+        <div class="cmd-bar"><span class="cmd-label">vae をリンク</span><button class="copy">コピー</button></div><pre></pre></div>
+    </div>
+  </section>
+
+  <section data-nobatch>
+    <div class="sec-head"><span class="sec-num">7</span><p class="sec-title">モデル取得（棚卸し → 並列DL）</p><span class="sec-note">ツール</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+
+      <p class="subhead">C. ワークフロー棚卸し（任意・JSONから要求を洗い出す）</p>
+      <div class="note">SeaArt等で組んだ <b>workflow.json</b> を貼ると、要求モデルと不足カスタムノードを抽出する。JSONにURLは入っていない（ファイル名だけ）。<b>URL埋めは人間の仕事</b>だが「何が要るか・どこに置くか」は自動で出る。</div>
+      <div class="panel">
+        <textarea id="wfjson" placeholder="workflow.json の中身を貼る、またはこの枠にファイルをドロップ" spellcheck="false"></textarea>
+        <div class="btnrow">
+          <button class="tool-btn primary" id="wf-parse">解析</button>
+          <button class="tool-btn" id="wf-clear">クリア</button>
+        </div>
+        <div class="inv-out" id="wf-out"></div>
+      </div>
+
+      <p class="subhead">B. ダウンローダ（URL＋保存名＋種別 → 並列DL生成）</p>
+      <div class="note">Driveの共有URLは <b>gdown</b>、直リンク（HuggingFace / civitai 等）は <b>wget</b> を自動で振り分ける。種別から置き場所（<code>/opt/dlami/nvme/models/&lt;種別&gt;/</code>）が決まる。<b>Drive相手に wget は通らない</b>（警告HTMLが落ちる）ため gdown が要る。</div>
+      <div class="cmd" data-dep="seq" data-tpl="pip install gdown --break-system-packages">
+        <div class="cmd-bar"><span class="cmd-label">gdown 導入（Driveから引くなら先に）</span><button class="copy">コピー</button></div><pre></pre></div>
+
+      <table class="dl-table">
+        <thead><tr>
+          <th>URL / Drive共有URL</th><th class="col-name">保存名</th><th class="col-type">種別</th><th class="col-act"></th>
+        </tr></thead>
+        <tbody id="dl-rows"></tbody>
+      </table>
+      <div class="btnrow">
+        <button class="tool-btn" id="dl-add">＋ 行を足す</button>
+        <span class="note" style="border:none;padding:0;margin:0;align-self:center">URLが空の行は生成物で <code># URL未入力</code> として出る</span>
+      </div>
+
+      <div class="cmd" style="margin-top:12px">
+        <div class="cmd-bar"><span class="cmd-label">並列DL（一括 / & + wait）</span><button class="copy" id="dl-copy">コピー</button></div>
+        <pre id="dl-out"></pre>
+      </div>
+      <div class="note amber"><b>Cannot retrieve the public link</b> が gdown で出たら、Drive側で「リンクを知っている全員」に共有変更。</div>
+    </div>
+  </section>
+
+  <section data-nobatch>
+    <div class="sec-head"><span class="sec-num">8</span><p class="sec-title">起動 + ブラウザ接続</p><span class="sec-note">ターミナル×2</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="cmd" data-dep="seq" data-tpl="cd ~/ComfyUI && python3 main.py --listen">
+        <div class="cmd-bar"><span class="cmd-label">本体起動（このウィンドウは閉じない）</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-dep="seq" data-tpl='& "C:\Windows\System32\OpenSSH\ssh.exe" -i {KEY} -L 8188:localhost:8188 ubuntu@{IP}'>
+        <div class="cmd-bar"><span class="cmd-label">SSHトンネル（別ウィンドウ・放置）</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-dep="seq" data-tpl="http://localhost:8188">
+        <div class="cmd-bar"><span class="cmd-label">ブラウザで開く</span><button class="copy">コピー</button></div><pre></pre></div>
+    </div>
+  </section>
+
+  <section class="collapsed" data-nobatch>
+    <div class="sec-head"><span class="sec-num">8.5</span><p class="sec-title">ComfyUI Manager（任意・コミュニティWF用）</p><span class="sec-note">ターミナル</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="note amber"><b>Managerはカスタムノードを補完する道具</b>。モデルファイルの補完ではない（章7のwget/gdownが本筋）。Managerのモデル機能はブラウザに落とすため、SSHトンネル越しに手元まで降りてきて遅い。</div>
+      <div class="sec-tools"><button class="copy all">この章のコマンドを全部コピー</button></div>
+      <div class="cmd" data-dep="seq" data-tpl="git clone https://github.com/Comfy-Org/ComfyUI-Manager.git custom_nodes/comfyui-manager">
+        <div class="cmd-bar"><span class="cmd-label">~/ComfyUI で実行</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-dep="seq" data-tpl="pip install -r custom_nodes/comfyui-manager/requirements.txt --break-system-packages">
+        <div class="cmd-bar"><span class="cmd-label">依存</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="note">起動後、画面右上に青い <b>Manager</b> ボタンが出れば成功。</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">9</span><p class="sec-title">本筋：LoRA適用</p><span class="sec-note">GUI</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="gui">
+        メインモデル単体のシンプル構成（<code>Load Checkpoint → KSampler → VAE Decode</code>）に <b>LoRALoader を1個挟む</b>。Checkpointの後 → LoRALoader → KSamplerへ。<br>
+        loras置き場（章6でリンク済）にLoRAを置き、<code>strength</code> を <b>0 / 0.5 / 1.0</b> で振って同プロンプト・同seedで出し比べ → 狙った寄りを判定。
+      </div>
+      <div class="note">候補モデルは棚卸し（章7）で洗い出した一覧から。</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">10</span><p class="sec-title">撤収（全消し）</p><span class="sec-note">GUI</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="gui">本体ターミナルで <code>Ctrl + C</code> → 全PowerShellを閉じる → EC2コンソールで対象を選択 → <b>インスタンスの状態 → 終了(terminate)</b>。<br>状態が <code>終了済み</code> になればEBSごと消えて固定費ゼロ。</div>
+      <div class="note">気に入ったモデルは消える前に <b>元URLを控える／手元PCで落としてDriveへ退避</b>。一度Driveに入れば以降は gdown で引ける。</div>
+    </div>
+  </section>
+
+  <footer>
+    可変はIP・鍵の場所・鍵の名前の3つ。鍵はブラウザに残るので、次回もこのコンソールにIPを入れて上から流す。単一HTML・依存なし・外部通信なし。
+  </footer>
+</div>
+
+<script>
+(function(){
+  var ipInput   = document.getElementById('ip');
+  var dirInput  = document.getElementById('keydir');
+  var nameInput = document.getElementById('keyname');
+  var statusEl  = document.getElementById('status');
+  var keypathEl = document.getElementById('keypath');
+  var resetBtn  = document.getElementById('reset');
+
+  var DEFAULT_DIR  = 'C:\\';
+  var DEFAULT_NAME = 'my-key.pem';
+  var STORE = 'comfyui-console-key';
+  var STORE_MODE = 'comfyui-console-mode';
+  var STORE_DL = 'comfyui-console-dl';
+
+  /* ---------- 鍵の保存 ---------- */
+  function load(){
+    try{
+      var raw = localStorage.getItem(STORE);
+      if(!raw) return;
+      var o = JSON.parse(raw);
+      if(o.dir)  dirInput.value  = o.dir;
+      if(o.name) nameInput.value = o.name;
+    }catch(e){}
+  }
+  function save(){
+    try{ localStorage.setItem(STORE, JSON.stringify({dir:dirInput.value, name:nameInput.value})); }catch(e){}
+  }
+  function keyPath(){
+    var dir  = dirInput.value.trim();
+    var name = nameInput.value.trim();
+    if(!dir && !name) return '';
+    if(dir && !/[\\\/]$/.test(dir)) dir += '\\';
+    return dir + name;
+  }
+
+  function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function varSpan(val, placeholder){
+    if(val) return '<span class="var">'+esc(val)+'</span>';
+    return '<span class="var empty">&lt;'+placeholder+'&gt;</span>';
+  }
+
+  var TOKEN = /(\{IP\}|\{KEY\}|\{FILEID\})/;
+  function renderBlock(tpl, ip, key){
+    var out = '';
+    tpl.split(TOKEN).forEach(function(p){
+      if(p === '{IP}')          out += varSpan(ip,  'IP未入力');
+      else if(p === '{KEY}')    out += varSpan(key, '鍵未設定');
+      else if(p === '{FILEID}') out += '<span class="var empty">FILEID</span>';
+      else                      out += esc(p);
+    });
+    return out;
+  }
+  function plainText(tpl){
+    var ip  = ipInput.value.trim() || '<IP未入力>';
+    var key = keyPath()            || '<鍵未設定>';
+    return tpl.split('{IP}').join(ip).split('{KEY}').join(key).split('{FILEID}').join('FILEID');
+  }
+
+  /* ---------- 機能A：一括ブロックを組み立てる ---------- */
+  document.querySelectorAll('section[data-batch]').forEach(function(sec){
+    var cmds = [].slice.call(sec.querySelectorAll('.cmd:not(.batchcmd)'));
+    if(!cmds.length) return;
+    // gate を境界にセグメント分割
+    var segs = [], cur = [];
+    cmds.forEach(function(c){
+      if(c.getAttribute('data-dep') === 'gate'){ if(cur.length){segs.push(cur);cur=[];} segs.push([c]); }
+      else cur.push(c);
+    });
+    if(cur.length) segs.push(cur);
+
+    var body = sec.querySelector('.sec-body');
+    segs.forEach(function(seg){
+      var dep = seg[0].getAttribute('data-dep');
+      var tpls = seg.map(function(c){ return c.getAttribute('data-tpl'); });
+      var comp, label, cls = 'cmd batchcmd';
+      if(dep === 'gate'){
+        comp = tpls[0]; label = '⚠ 目視確認（Trueを見る）'; cls += ' gate';
+      } else if(dep === 'par'){
+        comp = tpls.map(function(t){ return t + ' &'; }).join('\n') + '\nwait';
+        label = '並列一括（' + seg.length + '本 / & + wait）';
+      } else {
+        comp = 'set -e\n' + tpls.join('\n');
+        label = '一括（' + seg.length + '行 / set -e）';
+      }
+      var div = document.createElement('div');
+      div.className = cls;
+      div.setAttribute('data-tpl', comp);
+      div.innerHTML = '<div class="cmd-bar"><span class="cmd-label">'+label+'</span><button class="copy">コピー</button></div><pre></pre>';
+      body.appendChild(div);
+    });
+  });
+
+  var blocks = [].slice.call(document.querySelectorAll('.cmd[data-tpl]'));
+
+  function render(){
+    var ip  = ipInput.value.trim();
+    var key = keyPath();
+    var valid = /^(\d{1,3}\.){3}\d{1,3}$/.test(ip);
+    if(!ip){ statusEl.textContent='IP未入力'; statusEl.className='status'; }
+    else if(valid){ statusEl.textContent='✓ '+ip+' 反映中'; statusEl.className='status ok'; }
+    else { statusEl.textContent='形式を確認'; statusEl.className='status'; }
+    keypathEl.textContent = key || '未設定';
+    blocks.forEach(function(b){
+      b.querySelector('pre').innerHTML = renderBlock(b.getAttribute('data-tpl'), ip, key);
+    });
+  }
+
+  /* ---------- コピー ---------- */
+  function flash(btn, label){
+    var old = btn.getAttribute('data-orig') || btn.textContent;
+    btn.setAttribute('data-orig', old);
+    btn.textContent = label; btn.classList.add('done');
+    setTimeout(function(){ btn.textContent = old; btn.classList.remove('done'); }, 1100);
+  }
+  function copy(text, btn, label){
+    navigator.clipboard.writeText(text).then(function(){ flash(btn, label); })
+      .catch(function(){ flash(btn, 'コピー失敗'); });
+  }
+  function bindCopy(btn){
+    btn.addEventListener('click', function(e){
+      e.stopPropagation();
+      if(btn.id === 'dl-copy'){ copy(document.getElementById('dl-out').textContent, btn, '✓ コピー済'); return; }
+      if(btn.classList.contains('all')){
+        var sec = btn.closest('section');
+        var text = [].slice.call(sec.querySelectorAll('.cmd:not(.batchcmd)[data-tpl]'))
+          .map(function(b){ return plainText(b.getAttribute('data-tpl')); }).join('\n');
+        copy(text, btn, '✓ 全部コピー済');
+      } else {
+        copy(plainText(btn.closest('.cmd').getAttribute('data-tpl')), btn, '✓ コピー済');
+      }
+    });
+  }
+  document.querySelectorAll('.copy').forEach(bindCopy);
+
+  /* ---------- 折りたたみ ---------- */
+  document.querySelectorAll('.sec-head').forEach(function(h){
+    h.addEventListener('click', function(){ h.closest('section').classList.toggle('collapsed'); });
+  });
+
+  /* ---------- 実行モード切替 ---------- */
+  var modeseg = document.getElementById('modeseg');
+  function setMode(m){
+    document.body.classList.toggle('mode-batch', m === 'batch');
+    modeseg.querySelectorAll('button').forEach(function(b){
+      b.classList.toggle('active', b.getAttribute('data-mode') === m);
+    });
+    try{ localStorage.setItem(STORE_MODE, m); }catch(e){}
+  }
+  modeseg.querySelectorAll('button').forEach(function(b){
+    b.addEventListener('click', function(){ setMode(b.getAttribute('data-mode')); });
+  });
+
+  resetBtn.addEventListener('click', function(){
+    dirInput.value = DEFAULT_DIR; nameInput.value = DEFAULT_NAME; save(); render();
+  });
+  ipInput.addEventListener('input', render);
+  [dirInput, nameInput].forEach(function(el){
+    el.addEventListener('input', function(){ save(); render(); });
+  });
+
+  /* ================= 機能B：ダウンローダ ================= */
+  var TYPES = ['checkpoints','loras','vae','controlnet','upscale_models','clip','unet','embeddings'];
+  var BASE = '/opt/dlami/nvme/models/';
+  var dlBody = document.getElementById('dl-rows');
+  var dlOut  = document.getElementById('dl-out');
+
+  var SEED = [
+    {url:'', name:'main.safetensors', type:'checkpoints'},
+    {url:'https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors', name:'sd_xl_base_1.0.safetensors', type:'checkpoints'},
+    {url:'https://huggingface.co/stabilityai/stable-diffusion-xl-refiner-1.0/resolve/main/sd_xl_refiner_1.0.safetensors', name:'sd_xl_refiner_1.0.safetensors', type:'checkpoints'}
+  ];
+
+  function driveId(url){
+    if(!/drive\.google\.com|docs\.google\.com/.test(url)) return null;
+    var m = url.match(/\/file\/d\/([-\w]{20,})/) || url.match(/[?&]id=([-\w]{20,})/) || url.match(/\/d\/([-\w]{20,})/);
+    return m ? m[1] : null;
+  }
+  function rowToCmd(r){
+    var url = (r.url||'').trim(), name = (r.name||'').trim(), type = r.type || 'checkpoints';
+    var dest = BASE + type + '/' + (name || 'UNNAMED');
+    if(!url) return '# URL未入力: ' + (name || '(名前も未入力)');
+    var id = driveId(url);
+    if(id) return '~/.local/bin/gdown "' + id + '" -O ' + dest;
+    return 'wget -q -O ' + dest + ' "' + url + '"';
+  }
+  function readRows(){
+    return [].slice.call(dlBody.querySelectorAll('tr')).map(function(tr){
+      return {
+        url:  tr.querySelector('.r-url').value,
+        name: tr.querySelector('.r-name').value,
+        type: tr.querySelector('.r-type').value
+      };
+    });
+  }
+  function saveRows(){ try{ localStorage.setItem(STORE_DL, JSON.stringify(readRows())); }catch(e){} }
+  function genDL(){
+    var rows = readRows();
+    var cmds = rows.filter(function(r){ return (r.url||'').trim() || (r.name||'').trim(); }).map(rowToCmd);
+    if(!cmds.length){ dlOut.textContent = '# 行を足してURLと保存名を入れると、ここに並列DLコマンドが出る'; saveRows(); return; }
+    var runnable = cmds.filter(function(c){ return c.charAt(0) !== '#'; });
+    var skipped  = cmds.filter(function(c){ return c.charAt(0) === '#'; });
+    var out = '';
+    if(runnable.length){
+      out += runnable.map(function(c){ return c + ' &'; }).join('\n') + '\nwait';
+    }
+    if(skipped.length){ out += (out ? '\n\n' : '') + skipped.join('\n'); }
+    dlOut.textContent = out;
+    saveRows();
+  }
+  function addRow(r){
+    r = r || {url:'', name:'', type:'checkpoints'};
+    var tr = document.createElement('tr');
+    var opts = TYPES.map(function(t){
+      return '<option value="'+t+'"'+(t===r.type?' selected':'')+'>'+t+'</option>';
+    }).join('');
+    tr.innerHTML =
+      '<td><input class="r-url" spellcheck="false" placeholder="https://... または Drive共有URL" value="'+esc(r.url||'')+'"></td>'+
+      '<td class="col-name"><input class="r-name" spellcheck="false" placeholder="main.safetensors" value="'+esc(r.name||'')+'"></td>'+
+      '<td class="col-type"><select class="r-type">'+opts+'</select></td>'+
+      '<td class="col-act"><button class="rm-row" title="削除">×</button></td>';
+    tr.querySelectorAll('input,select').forEach(function(el){ el.addEventListener('input', genDL); });
+    tr.querySelector('.rm-row').addEventListener('click', function(){ tr.remove(); genDL(); });
+    dlBody.appendChild(tr);
+  }
+  function seedRows(){
+    var stored = null;
+    try{ stored = JSON.parse(localStorage.getItem(STORE_DL) || 'null'); }catch(e){}
+    var rows = (stored && stored.length) ? stored : SEED;
+    rows.forEach(addRow);
+    genDL();
+  }
+  document.getElementById('dl-add').addEventListener('click', function(){ addRow(); });
+
+  /* ================= 機能C：ワークフロー棚卸し ================= */
+  // ローダ種別 → { input名, 置き場 }
+  var LOADERS = {
+    CheckpointLoaderSimple:{k:'ckpt_name', t:'checkpoints'},
+    CheckpointLoader:{k:'ckpt_name', t:'checkpoints'},
+    unCLIPCheckpointLoader:{k:'ckpt_name', t:'checkpoints'},
+    ImageOnlyCheckpointLoader:{k:'ckpt_name', t:'checkpoints'},
+    LoraLoader:{k:'lora_name', t:'loras'},
+    LoraLoaderModelOnly:{k:'lora_name', t:'loras'},
+    VAELoader:{k:'vae_name', t:'vae'},
+    ControlNetLoader:{k:'control_net_name', t:'controlnet'},
+    DiffControlNetLoader:{k:'control_net_name', t:'controlnet'},
+    UpscaleModelLoader:{k:'model_name', t:'upscale_models'},
+    CLIPLoader:{k:'clip_name', t:'clip'},
+    DualCLIPLoader:{k:'clip_name1', t:'clip'},
+    UNETLoader:{k:'unet_name', t:'unet'},
+    CLIPVisionLoader:{k:'clip_name', t:'clip_vision'},
+    StyleModelLoader:{k:'style_model_name', t:'style_models'},
+    GLIGENLoader:{k:'gligen_name', t:'gligen'}
+  };
+  var MODEL_EXT = /\.(safetensors|ckpt|pt|pth|bin|onnx|gguf|sft)$/i;
+  // 標準ノード（抜粋）。ここに無い type は「Managerで確認」候補として出す
+  var BUILTIN = {};
+  ('KSampler KSamplerAdvanced SamplerCustom SamplerCustomAdvanced KSamplerSelect BasicScheduler BasicGuider CFGGuider DualCFGGuider RandomNoise DisableNoise '+
+   'CheckpointLoaderSimple CheckpointLoader unCLIPCheckpointLoader ImageOnlyCheckpointLoader LoraLoader LoraLoaderModelOnly VAELoader CLIPLoader DualCLIPLoader '+
+   'UNETLoader ControlNetLoader DiffControlNetLoader UpscaleModelLoader CLIPVisionLoader StyleModelLoader GLIGENLoader '+
+   'CLIPTextEncode CLIPTextEncodeSDXL CLIPTextEncodeSDXLRefiner CLIPSetLastLayer ConditioningCombine ConditioningAverage ConditioningConcat '+
+   'ConditioningSetArea ConditioningSetAreaPercentage ConditioningSetMask ConditioningZeroOut ConditioningSetTimestepRange '+
+   'ControlNetApply ControlNetApplyAdvanced StyleModelApply unCLIPConditioning GLIGENTextBoxApply '+
+   'VAEDecode VAEEncode VAEDecodeTiled VAEEncodeTiled VAEEncodeForInpaint InpaintModelConditioning '+
+   'EmptyLatentImage LatentUpscale LatentUpscaleBy LatentFromBatch RepeatLatentBatch LatentComposite LatentBlend LatentCrop LatentRotate LatentFlip '+
+   'SaveImage PreviewImage LoadImage LoadImageMask ImageScale ImageScaleBy ImageUpscaleWithModel ImageInvert ImageBatch ImagePadForOutpaint EmptyImage '+
+   'ImageToMask MaskToImage SolidMask InvertMask CropMask MaskComposite FeatherMask GrowMask ImageColorToMask '+
+   'CLIPVisionEncode ModelSamplingDiscrete ModelSamplingContinuousEDM RescaleCFG FreeU FreeU_V2 PatchModelAddDownscale ModelMergeSimple CLIPMergeSimple '+
+   'PrimitiveNode Note Reroute PreviewImage SVD_img2vid_Conditioning VideoLinearCFGGuidance SaveAnimatedWEBP SaveAnimatedPNG')
+    .split(/\s+/).forEach(function(n){ BUILTIN[n] = 1; });
+
+  function collectNodes(data){
+    // 返す: [{type, values:{名前→値} or {__pos:[...]}}]
+    var out = [];
+    if(data && Array.isArray(data.nodes)){
+      // UI グラフ形式
+      data.nodes.forEach(function(n){
+        if(n && n.type) out.push({type:n.type, pos:n.widgets_values, named:null});
+      });
+    } else if(data && typeof data === 'object'){
+      // API/prompt 形式（{id:{class_type, inputs}}）
+      Object.keys(data).forEach(function(id){
+        var n = data[id];
+        if(n && n.class_type) out.push({type:n.class_type, pos:null, named:n.inputs || {}});
+      });
+    }
+    return out;
+  }
+  function pickFilename(node, spec){
+    if(node.named){
+      var v = node.named[spec.k];
+      if(typeof v === 'string' && v) return v;
+      // 名前が違う場合、モデル拡張子を持つ文字列を拾う
+      for(var kk in node.named){ if(typeof node.named[kk] === 'string' && MODEL_EXT.test(node.named[kk])) return node.named[kk]; }
+      return null;
+    }
+    if(Array.isArray(node.pos)){
+      for(var i=0;i<node.pos.length;i++){ if(typeof node.pos[i] === 'string' && MODEL_EXT.test(node.pos[i])) return node.pos[i]; }
+      // 拡張子が無くても先頭の文字列を候補に
+      for(var j=0;j<node.pos.length;j++){ if(typeof node.pos[j] === 'string' && node.pos[j]) return node.pos[j]; }
+    }
+    return null;
+  }
+
+  var wfOut = document.getElementById('wf-out');
+  var wfJson = document.getElementById('wfjson');
+
+  function inventory(){
+    var txt = wfJson.value.trim();
+    if(!txt){ wfOut.innerHTML = '<div class="inv-empty">JSONを貼って「解析」を押す</div>'; return; }
+    var data;
+    try{ data = JSON.parse(txt); }
+    catch(e){ wfOut.innerHTML = '<div class="inv-empty" style="color:var(--red)">JSONの解析に失敗：'+esc(e.message)+'</div>'; return; }
+
+    var nodes = collectNodes(data);
+    if(!nodes.length){ wfOut.innerHTML = '<div class="inv-empty">ノードを認識できなかった（workflow.json / API形式か確認）</div>'; return; }
+
+    // 要求モデル
+    var models = [], seen = {};
+    nodes.forEach(function(n){
+      var spec = LOADERS[n.type];
+      if(!spec) return;
+      var fn = pickFilename(n, spec);
+      if(!fn) return;
+      var key = spec.t + '|' + fn;
+      if(seen[key]) return; seen[key] = 1;
+      models.push({name:fn, type:spec.t});
+    });
+
+    // 非標準ノード
+    var customSeen = {}, custom = [];
+    nodes.forEach(function(n){
+      if(BUILTIN[n.type] || customSeen[n.type]) return;
+      customSeen[n.type] = 1; custom.push(n.type);
+    });
+
+    var html = '';
+    html += '<div class="inv-group"><h4>要求モデル（'+models.length+'）</h4>';
+    if(models.length){
+      models.forEach(function(m){
+        html += '<div class="inv-item"><span class="fn">'+esc(m.name)+'</span><span class="kind">→ '+m.type+'</span></div>';
+      });
+      html += '<div class="btnrow"><button class="tool-btn primary" id="wf-send">▼ DL表へ送る（URL空で追加）</button></div>';
+    } else {
+      html += '<div class="inv-empty">モデル読み込みノードは見つからなかった</div>';
+    }
+    html += '</div>';
+
+    html += '<div class="inv-group"><h4>標準リストに無いノード（'+custom.length+' / Managerで確認）</h4>';
+    if(custom.length){
+      custom.forEach(function(t){
+        html += '<div class="inv-item"><span class="fn">'+esc(t)+'</span><span class="kind warn">要確認</span></div>';
+      });
+    } else {
+      html += '<div class="inv-empty">全て標準ノード（Manager不要の可能性が高い）</div>';
+    }
+    html += '</div>';
+
+    wfOut.innerHTML = html;
+
+    var sendBtn = document.getElementById('wf-send');
+    if(sendBtn){
+      sendBtn.addEventListener('click', function(){
+        var existing = {};
+        readRows().forEach(function(r){ if((r.name||'').trim()) existing[r.name.trim()] = 1; });
+        var added = 0;
+        models.forEach(function(m){ if(!existing[m.name]){ addRow({url:'', name:m.name, type:m.type}); added++; } });
+        genDL();
+        flash(sendBtn, added ? ('✓ '+added+'件 追加') : '既に追加済');
+        if(added){ document.querySelector('.dl-table').scrollIntoView({behavior:'smooth', block:'center'}); }
+      });
+    }
+  }
+  document.getElementById('wf-parse').addEventListener('click', inventory);
+  document.getElementById('wf-clear').addEventListener('click', function(){ wfJson.value=''; wfOut.innerHTML=''; });
+
+  // ドロップでファイル読み込み
+  wfJson.addEventListener('dragover', function(e){ e.preventDefault(); wfJson.classList.add('drag'); });
+  wfJson.addEventListener('dragleave', function(){ wfJson.classList.remove('drag'); });
+  wfJson.addEventListener('drop', function(e){
+    e.preventDefault(); wfJson.classList.remove('drag');
+    var f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if(!f) return;
+    var rd = new FileReader();
+    rd.onload = function(){ wfJson.value = rd.result; inventory(); };
+    rd.readAsText(f);
+  });
+
+  /* ---------- 初期化 ---------- */
+  load();
+  seedRows();
+  var savedMode = 'single';
+  try{ savedMode = localStorage.getItem(STORE_MODE) || 'single'; }catch(e){}
+  setMode(savedMode);
+  render();
+  ipInput.focus();
+})();
+</script>
+</body>
+</html>

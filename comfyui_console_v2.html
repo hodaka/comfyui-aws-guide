@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ComfyUI on AWS — 再構築コンソール</title>
+<style>
+  :root{
+    --bg:#0b0f0c;
+    --panel:#121a15;
+    --panel2:#0e1611;
+    --line:#1f2d24;
+    --line2:#2a3d31;
+    --ink:#dfe9e2;
+    --ink-dim:#7f9488;
+    --green:#3ddc84;
+    --amber:#e0a13a;
+    --red:#d8674f;
+    --mono:'SFMono-Regular',ui-monospace,'DejaVu Sans Mono',Menlo,Consolas,monospace;
+    --sans:'Hiragino Kaku Gothic ProN','Yu Gothic UI',-apple-system,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:var(--sans);line-height:1.6;padding:0 0 80px;
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:0 20px}
+
+  header{border-bottom:1px solid var(--line);padding:26px 0 22px;margin-bottom:6px}
+  .kicker{
+    font-family:var(--mono);font-size:11px;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--green);margin:0 0 8px;
+  }
+  h1{font-size:25px;font-weight:650;margin:0;letter-spacing:-.01em}
+  h1 .sub{color:var(--ink-dim);font-weight:400}
+  .meta{
+    font-family:var(--mono);font-size:11.5px;color:var(--ink-dim);
+    margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 16px;
+  }
+  .meta b{color:var(--ink);font-weight:500}
+
+  .cockpit{
+    position:sticky;top:0;z-index:30;
+    background:linear-gradient(180deg,var(--panel) 0%,var(--panel2) 100%);
+    border:1px solid var(--line2);border-radius:12px;
+    padding:14px 18px 12px;margin:18px 0 26px;
+    box-shadow:0 8px 30px rgba(0,0,0,.45);
+  }
+  .cockpit-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .cockpit-row + .cockpit-row{margin-top:9px}
+  .field{display:flex;align-items:center;gap:10px;flex:1;min-width:230px}
+  .cockpit label{
+    font-family:var(--mono);font-size:11px;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--green);white-space:nowrap;
+    width:80px;flex:none;
+  }
+  .cockpit label.dim{color:var(--ink-dim)}
+  .cockpit input{
+    flex:1;min-width:0;background:#06100a;
+    border:1px solid var(--line2);border-radius:8px;
+    color:var(--ink);font-family:var(--mono);font-size:15px;
+    padding:9px 12px;letter-spacing:.02em;outline:none;
+  }
+  .cockpit input.small{font-size:13px;padding:7px 11px}
+  .cockpit input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(61,220,132,.13)}
+  .cockpit input::placeholder{color:#46584d}
+  .status{font-family:var(--mono);font-size:11.5px;white-space:nowrap;color:var(--amber);flex:none}
+  .status.ok{color:var(--green)}
+  .cockpit-foot{
+    display:flex;justify-content:space-between;align-items:center;gap:10px;
+    margin-top:10px;padding-top:9px;border-top:1px solid var(--line);
+    font-family:var(--mono);font-size:10.5px;color:var(--ink-dim);flex-wrap:wrap;
+  }
+  .cockpit-foot .keypath{color:var(--ink)}
+  .linkbtn{
+    font-family:var(--mono);font-size:10.5px;color:var(--ink-dim);
+    background:none;border:none;padding:0;cursor:pointer;
+    text-decoration:underline;text-underline-offset:2px;
+  }
+  .linkbtn:hover{color:var(--green)}
+
+  section{margin:0 0 10px}
+  .sec-head{display:flex;align-items:baseline;gap:11px;padding:18px 0 9px;cursor:pointer;user-select:none}
+  .sec-num{
+    font-family:var(--mono);font-size:12px;
+    border:1px solid var(--line2);border-radius:6px;
+    padding:2px 7px;flex:none;color:var(--green);
+  }
+  .sec-title{font-size:16px;font-weight:600;margin:0;flex:1}
+  .sec-note{font-family:var(--mono);font-size:11px;color:var(--ink-dim)}
+  .chev{color:var(--ink-dim);font-family:var(--mono);transition:transform .18s}
+  section.collapsed .chev{transform:rotate(-90deg)}
+  section.collapsed .sec-body{display:none}
+  .sec-body{padding:2px 0 8px;border-bottom:1px solid var(--line)}
+  .sec-tools{display:flex;justify-content:flex-end;margin:2px 0 -2px}
+
+  .cmd{background:var(--panel2);border:1px solid var(--line);border-radius:9px;margin:9px 0;overflow:hidden}
+  .cmd-bar{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:6px 8px 6px 12px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.012);gap:10px;
+  }
+  .cmd-label{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;color:var(--ink-dim)}
+  .copy{
+    font-family:var(--mono);font-size:11px;color:var(--ink);
+    background:#16241b;border:1px solid var(--line2);border-radius:6px;
+    padding:4px 11px;cursor:pointer;transition:.13s;white-space:nowrap;
+  }
+  .copy:hover{border-color:var(--green);color:var(--green)}
+  .copy:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+  .copy.done{background:var(--green);color:#04130a;border-color:var(--green)}
+  .copy.all{font-size:10.5px;color:var(--ink-dim);background:transparent}
+  pre{
+    margin:0;padding:11px 13px;overflow-x:auto;
+    font-family:var(--mono);font-size:13px;color:var(--ink);white-space:pre;
+  }
+  pre .var{color:var(--green);font-weight:600}
+  pre .var.empty{color:var(--red)}
+
+  .note{
+    font-size:13px;color:var(--ink-dim);margin:7px 2px 4px;
+    padding-left:12px;border-left:2px solid var(--line2);
+  }
+  .note b{color:var(--ink);font-weight:500}
+  .note.amber{border-color:var(--amber)}
+  .note.amber b{color:var(--amber)}
+
+  table{width:100%;border-collapse:collapse;margin:10px 0 6px;font-size:13px}
+  td{border:1px solid var(--line);padding:7px 11px;vertical-align:top}
+  td:first-child{color:var(--ink-dim);white-space:nowrap;width:38%;font-family:var(--mono);font-size:12px}
+  td b{color:var(--green);font-weight:500}
+
+  .gui{
+    font-size:13px;background:var(--panel2);border:1px dashed var(--line2);
+    border-radius:8px;padding:10px 13px;margin:9px 0;color:var(--ink);
+  }
+  .gui code{font-family:var(--mono);font-size:12px;color:var(--green);background:#06100a;padding:1px 5px;border-radius:4px}
+
+  footer{
+    margin-top:30px;padding-top:16px;border-top:1px solid var(--line);
+    font-family:var(--mono);font-size:11px;color:var(--ink-dim);
+  }
+  @media (max-width:560px){
+    h1{font-size:21px}
+    .cockpit{position:static}
+    .cockpit label{width:auto}
+    pre{font-size:12px}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <p class="kicker">Bando方式 / 全消し運用 · 操作盤</p>
+    <h1>ComfyUI on AWS <span class="sub">— 再構築コンソール</span></h1>
+    <div class="meta">
+      <span>東京 <b>ap-northeast-1</b></span>
+      <span>AMI <b>ami-00381c7d525432df8</b></span>
+      <span><b>g6.xlarge</b> / L4</span>
+      <span>spot枠 <b>承認済</b></span>
+    </div>
+  </header>
+
+  <div class="cockpit">
+    <div class="cockpit-row">
+      <div class="field">
+        <label for="ip">Public IP</label>
+        <input id="ip" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="例: 43.206.157.4">
+      </div>
+      <span class="status" id="status">IP未入力</span>
+    </div>
+    <div class="cockpit-row">
+      <div class="field">
+        <label for="keydir" class="dim">鍵の場所</label>
+        <input id="keydir" class="small" autocomplete="off" spellcheck="false" placeholder="C:\" value="C:\">
+      </div>
+      <div class="field">
+        <label for="keyname" class="dim">鍵の名前</label>
+        <input id="keyname" class="small" autocomplete="off" spellcheck="false" placeholder="lilith-key.pem" value="lilith-key.pem">
+      </div>
+    </div>
+    <div class="cockpit-foot">
+      <span>鍵 <span class="keypath" id="keypath">C:\lilith-key.pem</span> ・ この2つはブラウザに保存。次回はIPだけ入れる</span>
+      <button class="linkbtn" id="reset">鍵の設定を初期化</button>
+    </div>
+  </div>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">0</span><p class="sec-title">起動前の確認</p><span class="sec-note">GUI</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <table>
+        <tr><td>リージョン</td><td>東京 ap-northeast-1（毎回バージニアに戻るので最初に確認）</td></tr>
+        <tr><td>スポット枠</td><td><b>承認済</b>（L-3819A6DF = 4）。スポットで建てて半額</td></tr>
+        <tr><td>キーペア</td><td>上のコックピットに入れた鍵を使う</td></tr>
+        <tr><td>撤収</td><td>停止ではなく <b>終了(terminate)</b>。EBS代込みで固定費ゼロ</td></tr>
+      </table>
+      <div class="note amber"><b>最初の一手</b>：このコンソール（=ランブック）を開いてから着手する。記憶で進めない。</div>
+    </div>
+  </section>
+
+  <section class="collapsed">
+    <div class="sec-head"><span class="sec-num">1</span><p class="sec-title">鍵の権限（環境が変わった時だけ）</p><span class="sec-note">PowerShell</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="note">新しいWindowsや C:\ 直下に鍵を置くと <b>UNPROTECTED PRIVATE KEY</b> でSSH拒否。先に絞る。一度やれば再発しない。</div>
+      <div class="sec-tools"><button class="copy all">この章のコマンドを全部コピー</button></div>
+      <div class="cmd" data-tpl="icacls {KEY} /inheritance:r">
+        <div class="cmd-bar"><span class="cmd-label">継承を切る</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-tpl='icacls {KEY} /grant:r "$($env:USERNAME):(R)"'>
+        <div class="cmd-bar"><span class="cmd-label">自分だけ読み取り</span><button class="copy">コピー</button></div><pre></pre></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">2</span><p class="sec-title">EC2 起動</p><span class="sec-note">GUI</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <table>
+        <tr><td>AMI</td><td>Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04) / <b>ami-00381c7d525432df8</b>（コミュニティAMIタブ）</td></tr>
+        <tr><td>インスタンス</td><td><b>g6.xlarge</b></td></tr>
+        <tr><td>キーペア</td><td>コックピットの鍵と同じものを選ぶ</td></tr>
+        <tr><td>SG</td><td><b>SSH(22) 自己IPのみ</b>。新規作成にすると今のIPが自動で入る（IPずれ事故が無い）</td></tr>
+        <tr><td>ストレージ</td><td>75GiB gp3（ルート）</td></tr>
+        <tr><td>購入オプション</td><td>スポット / 最高料金なし / 1回限り / 中断動作=終了</td></tr>
+      </table>
+      <div class="note amber">起動概要が <b>「2ボリューム・325GiB」</b> と出ても正常。g6付属のNVMe(229GB)とrootの合算表示。消さない・課金増えない。これがモデル置き場（章6）。</div>
+      <div class="note">起動したら <b>パブリックIPを上のコックピットに入力</b>。以降のSSH/トンネルが自動で埋まる。</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">3</span><p class="sec-title">SSH接続 + GPU確認</p><span class="sec-note">ターミナル</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="sec-tools"><button class="copy all">この章のコマンドを全部コピー</button></div>
+      <div class="cmd" data-tpl='& "C:\Windows\System32\OpenSSH\ssh.exe" -i {KEY} ubuntu@{IP}'>
+        <div class="cmd-bar"><span class="cmd-label">SSH接続（初回は yes）</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-tpl="nvidia-smi">
+        <div class="cmd-bar"><span class="cmd-label">GPU確認 → NVIDIA L4 / 23034MiB</span><button class="copy">コピー</button></div><pre></pre></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">4</span><p class="sec-title">PyTorch（ComfyUIより先）</p><span class="sec-note">ターミナル</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="sec-tools"><button class="copy all">この章のコマンドを全部コピー</button></div>
+      <div class="cmd" data-tpl="pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128 --break-system-packages">
+        <div class="cmd-bar"><span class="cmd-label">CUDA版を先入れ（CPU版混入を防ぐ）</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-tpl="python3 -c &quot;import torch; print(torch.__version__, torch.cuda.is_available())&quot;">
+        <div class="cmd-bar"><span class="cmd-label">認識チェック → 2.11.0+cu128 True</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="note amber"><b>python は無い。必ず python3</b>。Ubuntu 24.04は python コマンドを持たない。</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">5</span><p class="sec-title">ComfyUI 本体</p><span class="sec-note">ターミナル</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="sec-tools"><button class="copy all">この章のコマンドを全部コピー</button></div>
+      <div class="cmd" data-tpl="cd ~ && git clone https://github.com/comfyanonymous/ComfyUI.git">
+        <div class="cmd-bar"><span class="cmd-label">クローン</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-tpl="cd ~/ComfyUI && pip install -r requirements.txt --break-system-packages">
+        <div class="cmd-bar"><span class="cmd-label">依存インストール</span><button class="copy">コピー</button></div><pre></pre></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">6</span><p class="sec-title">モデル置き場をNVMeへ ★重要</p><span class="sec-note">ターミナル</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="note">ルートEBSは逼迫する。229GBの高速NVMe(/opt/dlami/nvme)にモデルを置きリンクで参照。揮発するがマスターはDrive。</div>
+      <div class="sec-tools"><button class="copy all">この章のコマンドを全部コピー</button></div>
+      <div class="cmd" data-tpl="mkdir -p /opt/dlami/nvme/models/checkpoints /opt/dlami/nvme/models/loras">
+        <div class="cmd-bar"><span class="cmd-label">置き場作成</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-tpl="rm -rf ~/ComfyUI/models/checkpoints ~/ComfyUI/models/loras">
+        <div class="cmd-bar"><span class="cmd-label">既存を退ける</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-tpl="ln -s /opt/dlami/nvme/models/checkpoints ~/ComfyUI/models/checkpoints">
+        <div class="cmd-bar"><span class="cmd-label">checkpoints をリンク</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-tpl="ln -s /opt/dlami/nvme/models/loras ~/ComfyUI/models/loras">
+        <div class="cmd-bar"><span class="cmd-label">loras をリンク</span><button class="copy">コピー</button></div><pre></pre></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">7</span><p class="sec-title">モデル取得</p><span class="sec-note">ターミナル</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="note"><b>A. メインモデル</b>（Driveから）</div>
+      <div class="cmd" data-tpl="pip install gdown --break-system-packages">
+        <div class="cmd-bar"><span class="cmd-label">gdown 導入</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-tpl='~/.local/bin/gdown "{FILEID}" -O /opt/dlami/nvme/models/checkpoints/main.safetensors'>
+        <div class="cmd-bar"><span class="cmd-label">DL（gdownはフルパスで叩く / FILEIDは差し替え）</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="note amber"><b>Cannot retrieve the public link</b> が出たら、Drive側で「リンクを知っている全員」に共有変更。</div>
+
+      <div class="note" style="margin-top:14px"><b>B. 公式SDXL base+refiner</b>（SDXLシンプルが要求。<b>Managerの管轄外</b>、wgetでDL）</div>
+      <div class="cmd" data-tpl='wget -O /opt/dlami/nvme/models/checkpoints/sd_xl_base_1.0.safetensors "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors"'>
+        <div class="cmd-bar"><span class="cmd-label">base 6.46GB</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-tpl='wget -O /opt/dlami/nvme/models/checkpoints/sd_xl_refiner_1.0.safetensors "https://huggingface.co/stabilityai/stable-diffusion-xl-refiner-1.0/resolve/main/sd_xl_refiner_1.0.safetensors"'>
+        <div class="cmd-bar"><span class="cmd-label">refiner 5.66GB</span><button class="copy">コピー</button></div><pre></pre></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">8</span><p class="sec-title">起動 + ブラウザ接続</p><span class="sec-note">ターミナル×2</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="cmd" data-tpl="cd ~/ComfyUI && python3 main.py --listen">
+        <div class="cmd-bar"><span class="cmd-label">本体起動（このウィンドウは閉じない）</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-tpl='& "C:\Windows\System32\OpenSSH\ssh.exe" -i {KEY} -L 8188:localhost:8188 ubuntu@{IP}'>
+        <div class="cmd-bar"><span class="cmd-label">SSHトンネル（別ウィンドウ・放置）</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-tpl="http://localhost:8188">
+        <div class="cmd-bar"><span class="cmd-label">ブラウザで開く</span><button class="copy">コピー</button></div><pre></pre></div>
+    </div>
+  </section>
+
+  <section class="collapsed">
+    <div class="sec-head"><span class="sec-num">8.5</span><p class="sec-title">ComfyUI Manager（任意・コミュニティWF用）</p><span class="sec-note">ターミナル</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="note amber"><b>Managerはカスタムノードを補完する道具</b>。モデルファイルの補完ではない（章7Bはwget）。コミュニティWFを使う日に効く。本筋はLoRA（章9）。</div>
+      <div class="sec-tools"><button class="copy all">この章のコマンドを全部コピー</button></div>
+      <div class="cmd" data-tpl="git clone https://github.com/Comfy-Org/ComfyUI-Manager.git custom_nodes/comfyui-manager">
+        <div class="cmd-bar"><span class="cmd-label">~/ComfyUI で実行</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="cmd" data-tpl="pip install -r custom_nodes/comfyui-manager/requirements.txt --break-system-packages">
+        <div class="cmd-bar"><span class="cmd-label">依存</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="note">起動後、画面右上に青い <b>Manager</b> ボタンが出れば成功。</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">9</span><p class="sec-title">本筋：LoRA適用</p><span class="sec-note">GUI</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="gui">
+        メインモデル単体のシンプル構成（<code>Load Checkpoint → KSampler → VAE Decode</code>）に <b>LoRALoader を1個挟む</b>。Checkpointの後 → LoRALoader → KSamplerへ。<br>
+        loras置き場（章6でリンク済）にLoRAを置き、<code>strength</code> を <b>0 / 0.5 / 1.0</b> で振って同プロンプト・同seedで出し比べ → 狙った画風への寄りを判定。
+      </div>
+      <div class="note">候補モデルの一覧はDrive側の候補リストを参照。</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">10</span><p class="sec-title">撤収（全消し）</p><span class="sec-note">GUI</span><span class="chev">▾</span></div>
+    <div class="sec-body">
+      <div class="gui">本体ターミナルで <code>Ctrl + C</code> → 全PowerShellを閉じる → EC2コンソールで対象を選択 → <b>インスタンスの状態 → 終了(terminate)</b>。<br>状態が <code>終了済み</code> になればEBSごと消えて固定費ゼロ。</div>
+    </div>
+  </section>
+
+  <footer>
+    可変はIP・鍵の場所・鍵の名前の3つだけ。鍵はブラウザに残るので、次回もこのコンソールにIPを入れて上から流す。
+  </footer>
+</div>
+
+<script>
+(function(){
+  var ipInput   = document.getElementById('ip');
+  var dirInput  = document.getElementById('keydir');
+  var nameInput = document.getElementById('keyname');
+  var statusEl  = document.getElementById('status');
+  var keypathEl = document.getElementById('keypath');
+  var resetBtn  = document.getElementById('reset');
+
+  var DEFAULT_DIR  = 'C:\\';
+  var DEFAULT_NAME = 'lilith-key.pem';
+  var STORE = 'comfyui-console-key';
+
+  function load(){
+    try{
+      var raw = localStorage.getItem(STORE);
+      if(!raw) return;
+      var o = JSON.parse(raw);
+      if(o.dir)  dirInput.value  = o.dir;
+      if(o.name) nameInput.value = o.name;
+    }catch(e){}
+  }
+  function save(){
+    try{
+      localStorage.setItem(STORE, JSON.stringify({dir:dirInput.value, name:nameInput.value}));
+    }catch(e){}
+  }
+
+  function keyPath(){
+    var dir  = dirInput.value.trim();
+    var name = nameInput.value.trim();
+    if(!dir && !name) return '';
+    if(dir && !/[\\\/]$/.test(dir)) dir += '\\';
+    return dir + name;
+  }
+
+  function esc(s){
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  function varSpan(val, placeholder){
+    if(val) return '<span class="var">'+esc(val)+'</span>';
+    return '<span class="var empty">&lt;'+placeholder+'&gt;</span>';
+  }
+
+  var blocks = [].slice.call(document.querySelectorAll('.cmd'));
+  var TOKEN = /(\{IP\}|\{KEY\}|\{FILEID\})/;
+
+  function renderBlock(tpl, ip, key){
+    var out = '';
+    tpl.split(TOKEN).forEach(function(p){
+      if(p === '{IP}')          out += varSpan(ip,  'IP未入力');
+      else if(p === '{KEY}')    out += varSpan(key, '鍵未設定');
+      else if(p === '{FILEID}') out += '<span class="var empty">FILEID</span>';
+      else                      out += esc(p);
+    });
+    return out;
+  }
+
+  function plainText(tpl){
+    var ip  = ipInput.value.trim() || '<IP未入力>';
+    var key = keyPath()            || '<鍵未設定>';
+    return tpl.split('{IP}').join(ip)
+              .split('{KEY}').join(key)
+              .split('{FILEID}').join('FILEID');
+  }
+
+  function render(){
+    var ip  = ipInput.value.trim();
+    var key = keyPath();
+
+    var valid = /^(\d{1,3}\.){3}\d{1,3}$/.test(ip);
+    if(!ip){ statusEl.textContent='IP未入力'; statusEl.className='status'; }
+    else if(valid){ statusEl.textContent='✓ '+ip+' 反映中'; statusEl.className='status ok'; }
+    else { statusEl.textContent='形式を確認'; statusEl.className='status'; }
+
+    keypathEl.textContent = key || '未設定';
+
+    blocks.forEach(function(b){
+      b.querySelector('pre').innerHTML = renderBlock(b.getAttribute('data-tpl'), ip, key);
+    });
+  }
+
+  function flash(btn, label){
+    var old = btn.textContent;
+    btn.textContent = label;
+    btn.classList.add('done');
+    setTimeout(function(){
+      btn.textContent = old;
+      btn.classList.remove('done');
+    }, 1100);
+  }
+
+  function copy(text, btn, label){
+    navigator.clipboard.writeText(text)
+      .then(function(){ flash(btn, label); })
+      .catch(function(){ flash(btn, 'コピー失敗'); });
+  }
+
+  document.querySelectorAll('.copy').forEach(function(btn){
+    btn.addEventListener('click', function(e){
+      e.stopPropagation();
+      if(btn.classList.contains('all')){
+        var sec = btn.closest('section');
+        var text = [].slice.call(sec.querySelectorAll('.cmd'))
+          .map(function(b){ return plainText(b.getAttribute('data-tpl')); })
+          .join('\n');
+        copy(text, btn, '✓ 全部コピー済');
+      } else {
+        copy(plainText(btn.closest('.cmd').getAttribute('data-tpl')), btn, '✓ コピー済');
+      }
+    });
+  });
+
+  document.querySelectorAll('.sec-head').forEach(function(h){
+    h.addEventListener('click', function(){
+      h.closest('section').classList.toggle('collapsed');
+    });
+  });
+
+  resetBtn.addEventListener('click', function(){
+    dirInput.value  = DEFAULT_DIR;
+    nameInput.value = DEFAULT_NAME;
+    save();
+    render();
+  });
+
+  ipInput.addEventListener('input', render);
+  [dirInput, nameInput].forEach(function(el){
+    el.addEventListener('input', function(){ save(); render(); });
+  });
+
+  load();
+  render();
+  ipInput.focus();
+})();
+</script>
+</body>
+</html>
