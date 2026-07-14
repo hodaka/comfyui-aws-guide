@@ -1,0 +1,24 @@
+name: release-zip
+
+# リリースを公開すると index.html だけをZIP化して添付する。
+# ローカルでZIPは作らない。gh release create で自動生成される。
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build zip (index.html only)
+        run: zip comfyui-aws-guide.zip index.html
+
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" comfyui-aws-guide.zip --clobber
