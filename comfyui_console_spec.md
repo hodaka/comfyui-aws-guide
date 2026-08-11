@@ -321,7 +321,7 @@ GUI で全部やっていたのは挙動が読めなかったため。理解が�
 
 | 項目 | 値 |
 |---|---|
-| AMI | Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04) / `ami-00381c7d525432df8` |
+| AMI | **Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04)** ← 名前で最新を選ぶ。IDは数週間ごとに変わるので固定しない（現行ドライバ580系 / CUDA 12.9・13.0対応） |
 | インスタンスタイプ | `g6.xlarge` |
 | ストレージ | 75GiB gp3(ルート) |
 | 購入オプション | スポット / 最高料金なし / 1回限り / 中断動作=終了 |

@@ -237,7 +237,7 @@
     <h1>ComfyUI 構築マニュアル <span class="sub">— AWS / Google Drive</span></h1>
     <div class="meta">
       <span>東京 <b>ap-northeast-1</b></span>
-      <span>AMI <b>ami-00381c7d525432df8</b></span>
+      <span>AMI <b>DL Base OSS Nvidia (Ubuntu 24.04)</b></span>
       <span><b>g6.xlarge</b> / L4</span>
       <span>spot枠 <b>承認済</b></span>
     </div>
@@ -311,12 +311,13 @@
         EC2 → <code>テンプレートの作成</code> で以下を固定化。作ってしまえば以降は選ぶだけ。
       </div>
       <table>
-        <tr><td>AMI</td><td>Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04) / <b>ami-00381c7d525432df8</b></td></tr>
+        <tr><td>AMI</td><td><b>Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04)</b> ← この<b>名前</b>で検索し一番新しいものを選ぶ（ID例: <code>ami-00381c7d…</code> は都度変わる）</td></tr>
         <tr><td>インスタンスタイプ</td><td><b>g6.xlarge</b></td></tr>
         <tr><td>ストレージ</td><td>75GiB gp3（ルート）</td></tr>
         <tr><td>購入オプション</td><td>スポット / 最高料金なし / 1回限り / <b>中断動作＝終了</b></td></tr>
         <tr><td>リージョン</td><td>東京 ap-northeast-1</td></tr>
       </table>
+      <div class="note amber"><b>AMIはIDで固定しない</b>。AWSが数週間ごとに焼き直しIDが変わる（古いIDは最終的に消える）。テンプレートには最新IDが入るが、<b>名前が同じ＝中身は最新</b>。作り直す時も名前で選べば腐らない。現行はドライバ<b>580系</b>（CUDA 12.9/13.0対応）。</div>
       <div class="note amber"><b>テンプレートに入れないもの</b>：<b>セキュリティグループ</b>と<b>キーペア</b>。SGを固定すると回線が変わった日に繋がらなくなる。起動のたびにSGは「新規作成」で今のIPを自動で入れさせる。</div>
 
       <p class="subhead">B. テンプレートから起動（毎回）</p>
@@ -346,11 +347,11 @@
     <div class="sec-head"><span class="sec-num">4</span><p class="sec-title">PyTorch（ComfyUIより先）</p><span class="sec-note">ターミナル</span><span class="chev">▾</span></div>
     <div class="sec-body">
       <div class="sec-tools"><button class="copy all">この章のコマンドを全部コピー</button></div>
-      <div class="cmd" data-dep="seq" data-tpl="pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128 --break-system-packages">
+      <div class="cmd" data-dep="seq" data-tpl="pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu130 --break-system-packages">
         <div class="cmd-bar"><span class="cmd-label">CUDA版を先入れ（CPU版混入を防ぐ）</span><button class="copy">コピー</button></div><pre></pre></div>
       <div class="cmd" data-dep="gate" data-tpl="python3 -c &quot;import torch; print(torch.__version__, torch.cuda.is_available())&quot;">
-        <div class="cmd-bar"><span class="cmd-label">認識チェック → 2.11.0+cu128 True</span><button class="copy">コピー</button></div><pre></pre></div>
-      <div class="note amber"><b>ここが唯一の gate。True を目視するまで先へ進まない。</b> CPU版が混入しても pip 自体は成功するため、人間が見るしかない。<b>python は無い。必ず python3</b>。</div>
+        <div class="cmd-bar"><span class="cmd-label">認識チェック → 2.11.0+cu130 True</span><button class="copy">コピー</button></div><pre></pre></div>
+      <div class="note amber"><b>ここが唯一の gate。True を目視するまで先へ進まない。</b> CPU版が混入しても pip 自体は成功するため、人間が見るしかない。<b>python は無い。必ず python3</b>。<br><b>cu130 は現行AMI（ドライバ580系）前提</b>。もし古いAMIで <code>False</code> や import エラーが出たら <code>cu130</code>→<code>cu128</code> に落として再実行。</div>
     </div>
   </section>
 
@@ -400,7 +401,7 @@
 
       <p class="subhead">B. ダウンローダ（URL＋保存名＋種別 → 並列DL生成）</p>
       <div class="note">Driveの共有URLは <b>gdown</b>、直リンク（HuggingFace / civitai 等）は <b>wget</b> を自動で振り分ける。種別から置き場所（<code>/opt/dlami/nvme/models/&lt;種別&gt;/</code>）が決まる。<b>Drive相手に wget は通らない</b>（警告HTMLが落ちる）ため gdown が要る。</div>
-      <div class="cmd" data-dep="seq" data-tpl="pip install gdown --break-system-packages">
+      <div class="cmd" data-dep="seq" data-tpl="pip install -U gdown --break-system-packages">
         <div class="cmd-bar"><span class="cmd-label">gdown 導入（Driveから引くなら先に）</span><button class="copy">コピー</button></div><pre></pre></div>
 
       <table class="dl-table">
@@ -418,7 +419,7 @@
         <div class="cmd-bar"><span class="cmd-label">並列DL（一括 / & + wait）</span><button class="copy" id="dl-copy">コピー</button></div>
         <pre id="dl-out"></pre>
       </div>
-      <div class="note amber"><b>Cannot retrieve the public link</b> が gdown で出たら、Drive側で「リンクを知っている全員」に共有変更。</div>
+      <div class="note amber"><b>Cannot retrieve the public link</b> が gdown で出たら、Drive側で「リンクを知っている全員」に共有変更。<b>共有は正しいのに落ちる／HTMLが降ってくる</b>時は Google の仕様変更で gdown が古い → <code>pip install -U gdown</code> で最新化して再実行（生成コマンドは <code>--fuzzy</code> 付きで多様なURL形式に対応済み）。</div>
     </div>
   </section>
 
@@ -654,7 +655,7 @@
     var dest = BASE + type + '/' + (name || 'UNNAMED');
     if(!url) return '# URL未入力: ' + (name || '(名前も未入力)');
     var id = driveId(url);
-    if(id) return '~/.local/bin/gdown "' + id + '" -O ' + dest;
+    if(id) return '~/.local/bin/gdown --fuzzy "' + id + '" -O ' + dest;
     return 'wget -q -O ' + dest + ' "' + url + '"';
   }
   function readRows(){
